@@ -2,8 +2,11 @@
 
 Public source and downloadable releases for Thought Museum learning apps.
 
-| Lab | Live | Source | Offline download |
+| Lab | Live | Source | Download |
 | --- | --- | --- | --- |
 | The Missing Card v2.0.0 | [Run](https://explorations.ramadyne.com/missing-card/) | [Browse](labs/missing-card) | [Download](https://github.com/palexander227/ramadyne-explorations/releases/tag/missing-card-v2.0.0) |
+| Django LMS v1.0.0 | [Run](https://explorations.ramadyne.com/django-lms/) | [Browse](labs/django-lms) | [Download](https://github.com/palexander227/ramadyne-explorations/releases/tag/django-lms-v1.0.0) |
+| React LMS v1.0.0 | [Run](https://explorations.ramadyne.com/react-lms/) | [Browse](labs/react-lms) | [Download](https://github.com/palexander227/ramadyne-explorations/releases/tag/react-lms-v1.0.0) |
+| Practice Sheet Generator v1.0.0 | [Run](https://explorations.ramadyne.com/practice-sheet-generator/) | [Browse](labs/practice-sheet-generator) | [Download](https://github.com/palexander227/ramadyne-explorations/releases/tag/practice-sheet-generator-v1.0.0) |
 
 [Publication workflow](WORKFLOW.md)
