@@ -1,4 +1,9 @@
-# Practice Sheet Generator 2.1
+# Practice Sheet Generator 2.1 (older browser-only demo)
+
+
+> **Current version: v4.0.0.** [Run the live generator](https://explorations.ramadyne.com/practice-sheet-generator/) or download the [named v4.0.0 source and build ZIP](https://github.com/palexander227/ramadyne-explorations/releases/download/practice-sheet-generator-v4.0.0/practice-sheet-generator-4.0.0.zip). The [release page](https://github.com/palexander227/ramadyne-explorations/releases/tag/practice-sheet-generator-v4.0.0) includes its checksum. Use the named asset, not GitHub’s automatically generated “Source code” archive; the latter reflects this older repository snapshot.
+>
+> This directory documents and contains v2.1 only. The current app runs the original Python/LaTeX workflow and supports archived question IDs. The descriptions below apply only to v2.1.
 
 Thought Museum's browser portfolio edition reproduces the historical ordered-list worksheet workflow, using 160 independently authored, parameterized records in 20 topics. Select explicit legacy SAT or ACT format; select 10-question in-class, 58-question SAT homework, or 60-question ACT homework. The SAT homework places student-produced responses at the end of each calculator section and resets calculator-on numbering. ACT alternates A–E with F/G/H/J/K. These historical formats are not current exam specifications.
 
