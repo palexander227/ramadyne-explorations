@@ -1,16 +1,11 @@
-# Thought Museum Practice Sheet Generator
+# Practice Sheet Generator 2.0
 
-A React portfolio edition of Peter Alexander's legacy practice-sheet workflow. The restored private Python/LaTeX tool assembles an ordered problem list into a worksheet and answer key; this edition demonstrates the same workflow with new, parameterized math problems. No legacy bank items, historical exam templates, school branding, student or client records, or credentials are included. This is not an SAT/ACT exam simulation.
+Thought Museum's browser portfolio edition reproduces the historical ordered-list worksheet workflow, using 160 independently authored, parameterized records in 20 topics. Select explicit legacy SAT or ACT format; select 10-question in-class, 58-question SAT homework, or 60-question ACT homework. The SAT homework places student-produced responses at the end of each calculator section and resets calculator-on numbering. ACT alternates A–E with F/G/H/J/K. These historical formats are not current exam specifications.
 
-Choose a topic, quantity of problems, and worksheet version. The same selections reproduce the same sheet. Reveal the key to see short solution explanations. Print to PDF or download editable LaTeX. The key is excluded unless specifically requested. The sample PDF was compiled from the app's own LaTeX export.
+Search the cleared public bank by ID, title, topic, or text. Filter by domain and topic. Add individual records and reorder them, or select a text list with one filename per line (for example TM-17-03.tex). Legacy archive IDs do not resolve in the public bank. The import stays in the browser, retains file order, and flags unavailable IDs, invalid names, and repeats. Repeats require an explicit choice. Export the edited list as my_list.txt, and download separate question and answer-key PDFs. Both PDFs contain the ordered record IDs.
 
-## Build
+The package contains a runnable browser bundle and source. It does not include the archived bank, private operator code, historical PDFs, user files, question index, or credentials. No backend opens or executes user data in this public edition. Product marks identify formatting only. Artwork is Thought Museum artwork, and third-party notices are in public/licenses/ and dist/licenses/.
 
-With Node 20.19+ or 22.12+: npm ci; npm test; npm run build. Serve dist/ from a static HTTP server or under a folder on an existing HTTPS site. The build needs no backend or account. The bundled banner is Thought Museum artwork; fonts carry their upstream licenses. No license is granted for reuse of the Thought Museum artwork.
+## Build and verify
 
-Printable web text uses an installed Lucida Bright where available, with Georgia fallback. KaTeX renders math on screen; standalone LaTeX sources use redistributable Palatino-style math fonts.
-
-
-Live demo: https://explorations.ramadyne.com/practice-sheet-generator/
-
-The source includes app code, tests, the pinned dependency lock, and the public/ directory containing only the approved banner, original sample PDF, and third-party notices. Serve the prebuilt dist/ over HTTP(S); loading index.html via a file URL is not supported by browsers because it uses JavaScript modules.
+Requires Node 20.19+ or 22.12+. Run npm ci, npm test, and npm run build. Serve dist/ from any static HTTP server. The browser regression expects the app under /practice-sheet-generator/ at http://127.0.0.1:39183 and needs Poppler plus Playwright Chromium; set CHROME_SMOKE to an installed browser executable. Both downloadable PDF filenames and complete ID order are verified for each format.
