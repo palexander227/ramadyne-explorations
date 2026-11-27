@@ -1,5 +1,7 @@
 import {jsPDF} from 'jspdf';
+import {makeSatPDF} from './sat-pdf.js';
 export function makePDF(rows,{mode,kind,key}){
+ if(mode==='SAT')return makeSatPDF(rows,{kind,key});
  const pdf=new jsPDF({unit:'pt',format:'letter',compress:true});
  const margins=52; let y=0,last='';
  function header(){
