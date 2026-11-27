@@ -1,0 +1,7 @@
+{
+  "version": "2.0.0",
+  "live": "https://explorations.ramadyne.com/missing-card/",
+  "release": "https://github.com/palexander227/ramadyne-explorations/releases/tag/missing-card-v2.0.0",
+  "build_sha256": "01a26593ebb1b959d0b67f9071752a621070c1282f0c0de39f2dae3830140b69",
+  "archive_sha256": "9d728d33d9b365594fb0b90d66edb79f8eb16b35c0ef8dcab88b4e45d8808e43"
+}
