@@ -1,1 +1,16 @@
-{"name":"thought-museum-karnaugh-maps","version":"1.0.0","private":true,"scripts":{"test":"node test.mjs","build":"esbuild app.jsx --bundle --minify --outfile=dist/app.js && cp index.html style.css dist/"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"esbuild":"0.25.12"}}
+{
+  "name": "thought-museum-karnaugh-maps",
+  "version": "1.1.0",
+  "private": true,
+  "scripts": {
+    "test": "node test.mjs",
+    "build": "esbuild app.jsx --bundle --minify --outfile=dist/app.js && cp index.html style.css dist/"
+  },
+  "dependencies": {
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
