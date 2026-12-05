@@ -3,3 +3,4 @@ Standalone Thought Museum React exploration of three-variable Boolean functions.
 
 Version 1.1 adds a two-bit Gray-order warm-up before the first map.
 The lamp room links wall switches and the safety lock to the selected truth-table and map cell.
+Version 1.2 presents the lamp room before the truth table. The bulb illuminates the dark room without line rays.
