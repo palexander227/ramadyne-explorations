@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {GRID,DEFAULT_GRID,PRESETS,val,diff,accum,spline,reconstruct,geometric,parameter,length,xAt,graphBounds,areaPieces} from "./model.mjs";
+import {GRID,DEFAULT_GRID,PRESETS,val,diff,accum,spline,reconstruct,geometric,parameter,length,xAt,graphBounds,areaPieces,customMinimum,switchX} from "./model.mjs";
 const near=(a,b,t=1e-7)=>assert.ok(Math.abs(a-b)<t,`${a} vs ${b}`);
 test("differentiate and integrate exact polynomial fixtures",()=>{
  const c=PRESETS.cubic.terms;
@@ -108,4 +108,28 @@ test("equal steps in different parameters and sharp signed-curvature checks",()=
  assert.ok(geometric(cubic[1],cubic[2],-1,true).k<0);
  near(geometric(cubic[1],cubic[2],0,true).k,0);
  assert.ok(geometric(cubic[1],cubic[2],1,true).k>0);
+});
+test("custom cubic covers the same interval and inverts for valid maps",()=>{
+ for(const [a,b] of [[.3,0],[0,.5],[-.2,.3],[.12,-.2]]){
+  const m={kind:"custom",a,b};
+  assert.ok(customMinimum(a,b)>0);
+  near(xAt(-4,m),-4);near(xAt(4,m),4);
+  for(let i=0;i<=80;i++){
+   const t=-4+i/10, inv=parameter(xAt(t,m),m);
+   near(inv.t,t,1e-10);assert.ok(inv.dx>=customMinimum(a,b)-1e-12);
+  }
+ }
+ assert.ok(customMinimum(.6,0)<0);
+ near(customMinimum(.5,0),0);
+ near(customMinimum(0,1),0);
+ assert.ok(customMinimum(.25,1)<0);
+});
+test("hold point and hold clock are distinct, with curvature invariant at the same point",()=>{
+ const I={kind:"identity"},M={kind:"custom",a:.3,b:0},s=reconstruct(0,PRESETS.cubic.terms);
+ const same= switchX(0,I,M,"x"), moved=switchX(0,I,M,"t");
+ near(same,0);near(moved,-1.2);near(parameter(moved,M).t,0,1e-10);
+ const a=geometric(s[1],s[2],same,I),b=geometric(s[1],s[2],same,M);
+ near(a.k,b.k);near(a.T[1],b.T[1]);
+ assert.notEqual(a.speed,b.speed);
+ near(switchX(moved,M,I,"t"),0,1e-10);
 });

@@ -1,9 +1,10 @@
 import React,{useMemo,useState,useId,useEffect,useRef} from "react";
 import {createRoot} from "react-dom/client";
-import {GRID,DEFAULT_GRID,PRESETS,val,spline,reconstruct,geometric,length,xAt,graphBounds,areaPieces} from "./model.mjs";
+import {GRID,DEFAULT_GRID,PRESETS,val,spline,reconstruct,geometric,length,xAt,graphBounds,areaPieces,parameter,customMinimum,switchX} from "./model.mjs";
 const names=["f","f′","f″"], hints=["Height","Slope of f","Slope of f′"], ink=["#185abb","#007c7c","#7345a6"];
 const num=v=>Math.abs(v)<0.0005?"0":Number(v.toFixed(3)).toString().replace("-","−");
 const fine=v=>v!==0&&Math.abs(v)<0.0005?v.toExponential(2).replaceAll("-","−"):num(v);
+const identity={kind:"identity"}, sine={kind:"sine"};
 const probe=[-2,0,2];
 const emptyGuesses=()=>names.map(()=>[null,null,null]);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -82,15 +83,19 @@ function Slider({name,value,set,min=-4,max=4,step=0.05}){
  return <label className="slider"><span>{name} <output>{num(value)}</output></span><input aria-label={name} type="range" min={min} max={max} step={step} value={value} onChange={e=>set(+e.target.value)}/></label>;
 }
 function App(){
- const [mode,sm]=useState(0),[preset,sp]=useState("cubic"),[ys,sy]=useState(DEFAULT_GRID),[x,sx]=useState(1),[f0,sf]=useState(0),[p0,ss]=useState(0),[hide,sh]=useState(false),[reveal,sr]=useState([]),[varied,sv]=useState(false),[answer,sa]=useState(false);
+ const [mode,sm]=useState(0),[preset,sp]=useState("cubic"),[ys,sy]=useState(DEFAULT_GRID),[x,sx]=useState(1),[f0,sf]=useState(0),[p0,ss]=useState(0),[hide,sh]=useState(false),[reveal,sr]=useState([]),[map,smMap]=useState(identity),[answer,sa]=useState(false);
  const [guesses,sg]=useState(emptyGuesses),[tangents,st]=useState(true),[scales,sl]=useState(null);
+ const [hold,setHold]=useState("x"),[author,setAuthor]=useState(false),[a,setA]=useState(.3),[b,setB]=useState(0);
+ const customValid=customMinimum(a,b)>1e-8;
+ const changeMap=next=>{sx(switchX(x,map,next,hold));smMap(next);};
+ const resetMap=()=>{smMap(identity);setHold("x");setAuthor(false);setA(.3);setB(0);};
  const restartPrediction=()=>{sr([]);sg(emptyGuesses());sl(null);};
  const set=useMemo(()=>reconstruct(mode,preset==="sketch"?spline(ys):PRESETS[preset].terms,f0,p0),[mode,preset,ys,f0,p0]);
  const f=val(set[0],x),p=val(set[1],x),q=val(set[2],x);
  const hidden=i=>i!==mode&&hide&&!reveal.includes(i);
- const g=geometric(set[1],set[2],x,varied), s=length(set[1],x);
+ const g=geometric(set[1],set[2],x,map), s=length(set[1],x);
  const edit=(j,y)=>sy(old=>old.map((z,k)=>j===k?y:z));
- function reset(){restartPrediction();st(true);sm(0);sp("cubic");sy(DEFAULT_GRID);sx(1);sf(0);ss(0);sh(false);sr([]);sv(false);sa(false);}
+ function reset(){restartPrediction();st(true);sm(0);sp("cubic");sy(DEFAULT_GRID);sx(1);sf(0);ss(0);sh(false);sr([]);resetMap();sa(false);}
  return <>
  <header><img src="./banner.png" alt="Thought Museum"/><div className="title wrap"><div><p className="overline">DIFFERENTIAL GEOMETRY · LAB 01</p><h1>From slope to curvature</h1><p>Start with a graph of <i>f</i>, <i>f′</i>, or <i>f″</i>. Reconstruct the other two, then ask what the derivatives tell you about the shape of the curve.</p></div><nav aria-label="Lab sections"><a href="#reconstruct">Reconstruct the graphs</a><a href="#curve">Study the curve</a></nav></div></header>
  <main className="wrap">
@@ -118,15 +123,28 @@ function App(){
  </section>
  <section id="curve">
  <h2>2. The curve and its parametrization</h2>
- <p className="intro">Think of the graph as the plane curve <i>γ(x) = (x, f(x))</i>. A parametrization tells you how to travel along it. Can changing the speed change the amount the curve bends?</p>
+ <p className="intro">The graph is the set of points <i>(x, f(x))</i>. A parametrization assigns a time to each point: <i>γ(t) = (φ(t), f(φ(t)))</i>. Choosing a new clock does not require moving to a new point.</p>
  {hidden(0)||hidden(1)||hidden(2)?<div className="note">Reveal all the reconstructed graphs above to explore the curve and its geometry.</div>:<div className="geometry">
  <Plot ts={set[0]} i={0} x={x} pick={sx} geometry g={g}/>
  <div className="geo-controls">
- <Slider name="Position along curve x" value={x} set={sx} step={.01}/>
- <Slider name="Parameter t" value={g.t} set={t=>sx(xAt(t,varied))} step={.01}/>
- <div className="seg parameter-steps"><button onClick={()=>sx(xAt(Math.max(-4,g.t-.25),varied))} disabled={x<=-4}>Back 0.25 in t</button><button onClick={()=>sx(xAt(Math.min(4,g.t+.25),varied))} disabled={x>=4}>Advance 0.25 in t</button></div>
- <fieldset><legend>Travel along the same curve</legend><div className="seg"><button aria-pressed={!varied} onClick={()=>sv(false)}>x = t</button><button aria-pressed={varied} onClick={()=>sv(true)}>Variable x-speed</button></div></fieldset>
- <p className="foot">{varied?"x(t) = t + (3.2/π) sin(πt/4).":"x(t) = t."} Changing this choice keeps the selected point fixed.</p>
+ <fieldset><legend>1. When you change the map, what stays fixed?</legend><div className="seg"><button aria-pressed={hold==="x"} onClick={()=>setHold("x")}>Same point</button><button aria-pressed={hold==="t"} onClick={()=>setHold("t")}>Same t</button></div></fieldset>
+ <p className="foot">{hold==="x"?"Keep x fixed. The new map can assign that point a different t.":"Keep t fixed. The new map can send that t to a different point."}</p>
+ <fieldset><legend>2. Choose or define the map x = φ(t)</legend><div className="seg">
+ <button aria-pressed={map.kind==="identity"} onClick={()=>changeMap(identity)}>Identity</button>
+ <button aria-pressed={map.kind==="sine"} onClick={()=>changeMap(sine)}>Sine preset</button>
+ <button aria-expanded={author} onClick={()=>setAuthor(!author)}>{author?"Close custom editor":"Define your own"}</button>
+ </div></fieldset>
+ {author&&<div className="custom-map"><p><i>φ(t) = t + a(t² − 16)/4 + bt(t² − 16)/16</i></p>
+ <p className="foot">Edit the coefficients. Every map in this family shares the same endpoints. This lab accepts only maps with φ′ &gt; 0 throughout [−4, 4], so travel stays regular and left to right.</p>
+ <div className="knots"><label>Coefficient a<NumberField label="Coefficient a" value={a} min={-4} max={4} set={setA}/></label><label>Coefficient b<NumberField label="Coefficient b" value={b} min={-4} max={4} set={setB}/></label></div>
+ <p className="foot" aria-live="polite">{customValid?`Minimum φ′ = ${fine(customMinimum(a,b))}. Press Apply to use this map.`:"This draft stops or reverses direction somewhere. Change the coefficients before applying it."}</p>
+ <button disabled={!customValid} onClick={()=>changeMap({kind:"custom",a,b})}>Apply custom map</button></div>}
+ <p className="active-map"><b>Active map:</b> {map.kind==="custom"?`Custom: a = ${num(map.a)}, b = ${num(map.b)}`:map.kind==="sine"?"φ(t) = t + (3.2/π) sin(πt/4)":"φ(t) = t"}</p>
+ <fieldset><legend>3. Choose where to inspect the curve</legend>
+ {hold==="x"?<Slider name="Inspect position x" value={x} set={sx} step={.01}/>:<Slider name="Inspect clock t" value={g.t} set={t=>sx(xAt(t,map))} step={.01}/>}
+ </fieldset>
+ <div className="seg parameter-steps"><button onClick={()=>sx(xAt(Math.max(-4,g.t-.25),map))} disabled={x<=-4}>Move back 0.25 in t</button><button onClick={()=>sx(xAt(Math.min(4,g.t+.25),map))} disabled={x>=4}>Move forward 0.25 in t</button></div>
+ <p className="foot" data-testid="identity-comparison">{hold==="x"?`With the identity map, this same point has t = ${num(x)} and speed ${num(Math.hypot(1,p))}.`:`With the identity map at the same t, the point is (${num(g.t)}, ${num(val(set[0],g.t))}). Comparing different points need not give the same curvature.`}</p>
  <dl className="stats">
  <div><dt>Parameter t</dt><dd>{num(g.t)}</dd></div><div><dt>Point</dt><dd>({num(x)}, {num(f)})</dd></div>
  <div><dt>Velocity γ′(t)</dt><dd>({num(g.v[0])}, {num(g.v[1])})</dd></div><div><dt>Speed</dt><dd>{num(g.speed)}</dd></div>
@@ -139,9 +157,9 @@ function App(){
  <details><summary>Why this curvature formula?</summary><p>Write θ for the angle of the unit tangent. Signed curvature is the change in θ per unit arc length. For the left-to-right graph, θ = arctan(f′) and ds/dx = √(1 + (f′)²), so dividing dθ/dx by ds/dx gives:</p>
  <math display="block"><mi>κ</mi><mo>=</mo><mfrac><msup><mi>f</mi><mo>″</mo></msup><msup><mrow><mo>(</mo><mn>1</mn><mo>+</mo><msup><mrow><mo>(</mo><msup><mi>f</mi><mo>′</mo></msup><mo>)</mo></mrow><mn>2</mn></msup><mo>)</mo></mrow><mfrac><mn>3</mn><mn>2</mn></mfrac></msup></mfrac></math>
  <p>For an orientation-preserving change of parameter, both dθ/dt and ds/dt acquire the same positive factor. Their ratio is unchanged. Changing f′(0) is not a change of parameter: it changes the graph itself and can change its curvature.</p></details>
- <div className="investigate"><h3>One experiment</h3><p>Give <i>f″</i> a positive constant shape. Set <i>f′(0)</i> to zero and inspect <i>x = 0</i>. Now change the starting slope without changing <i>f″</i>. What happens to curvature? Compare with changing only the travel speed.</p><button onClick={()=>{restartPrediction();sm(2);sp("constant");sf(0);ss(0);sx(0);sh(false);sr([]);sv(false);sa(false);document.getElementById("reconstruct").scrollIntoView()}}>Load the experiment</button> <button className="quiet" aria-expanded={answer} onClick={()=>sa(!answer)}>{answer?"Hide explanation":"Check the reasoning"}</button>{answer&&<p>With f″ = 1.5, the curvature at zero is 1.5 when f′(0) = 0. If f′(0) = 1 it is 1.5/(2√2), about 0.530. Changing only the travel speed leaves both results unchanged.</p>}</div>
+ <div className="investigate"><h3>One experiment</h3><p>Give <i>f″</i> a positive constant shape. Set <i>f′(0)</i> to zero and inspect <i>x = 0</i>. Now change the starting slope without changing <i>f″</i>. What happens to curvature? Compare with changing only the travel speed.</p><button onClick={()=>{restartPrediction();sm(2);sp("constant");sf(0);ss(0);sx(0);sh(false);sr([]);resetMap();sa(false);document.getElementById("reconstruct").scrollIntoView()}}>Load the experiment</button> <button className="quiet" aria-expanded={answer} onClick={()=>sa(!answer)}>{answer?"Hide explanation":"Check the reasoning"}</button>{answer&&<p>With f″ = 1.5, the curvature at zero is 1.5 when f′(0) = 0. If f′(0) = 1 it is 1.5/(2√2), about 0.530. Changing only the travel speed leaves both results unchanged.</p>}</div>
  </section>
- <footer>Thought Museum · Version 1.1.0 · An original exploration in the spirit of Spivak’s <a href="https://mathpop.com/pages/spivak-differential-geometry-vol-2-table-of-contents">classical theory of curves</a>.</footer>
+ <footer>Thought Museum · Version 1.2.0 · An original exploration in the spirit of Spivak’s <a href="https://mathpop.com/pages/spivak-differential-geometry-vol-2-table-of-contents">classical theory of curves</a>.</footer>
  </main>
  </>;
 }

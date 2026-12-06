@@ -37,18 +37,34 @@ export function reconstruct(given,ts,y0=0,slope0=0) {
  for(let i=given-1;i>=0;i--) set[i]=accum(set[i+1],i===0?y0:slope0);
  return set;
 }
-export function xAt(t,varied){
- const w=Math.PI/4;
- return varied?t+0.8/w*Math.sin(w*t):t;
+export function customMinimum(a,b){
+ if(!Number.isFinite(a)||!Number.isFinite(b))return -Infinity;
+ const dx=t=>1+a*t/2+b*(3*t*t-16)/16;
+ const v=b>0?-4*a/(3*b):Infinity;
+ return Math.min(dx(-4),dx(4),Math.abs(v)<4?dx(v):Infinity);
 }
-export function parameter(x,varied){
- if(!varied)return {t:x,dx:1,ddx:0};
+export function xAt(t,map){
+ if(map?.kind==="custom"){
+  const {a,b}=map;
+  return t+a*(t*t-16)/4+b*t*(t*t-16)/16;
+ }
+ if(map===true||map?.kind==="sine")return t+3.2/Math.PI*Math.sin(Math.PI*t/4);
+ return t;
+}
+export function parameter(x,map){
+ if(!map||map.kind==="identity")return {t:x,dx:1,ddx:0};
  const w=Math.PI/4;
- const f=t=>xAt(t,true);
  let lo=-4,hi=4;
- for(let i=0;i<45;i++){const mid=(lo+hi)/2; if(f(mid)<x)lo=mid;else hi=mid;}
- const t=(lo+hi)/2;
+ for(let i=0;i<48;i++){const mid=(lo+hi)/2;if(xAt(mid,map)<x)lo=mid;else hi=mid;}
+ const t=x<=-4?-4:x>=4?4:(lo+hi)/2;
+ if(map.kind==="custom"){
+  const {a,b}=map;
+  return {t,dx:1+a*t/2+b*(3*t*t-16)/16,ddx:a/2+3*b*t/8};
+ }
  return {t,dx:1+0.8*Math.cos(w*t),ddx:-0.8*w*Math.sin(w*t)};
+}
+export function switchX(x,current,next,hold){
+ return hold==="t"?xAt(parameter(x,current).t,next):x;
 }
 export function geometric(f1,f2,x,varied){
  const p=val(f1,x),q=val(f2,x),norm=Math.hypot(1,p),par=parameter(x,varied);
