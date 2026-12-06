@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {GRID,DEFAULT_GRID,PRESETS,val,diff,accum,spline,reconstruct,geometric,parameter,length,xAt,graphBounds,areaPieces,customMinimum,switchX} from "./model.mjs";
+import {GRID,DEFAULT_GRID,PRESETS,val,diff,accum,spline,reconstruct,geometric,parameter,length,xAt,graphBounds,areaPieces,customMinimum,switchX,polynomialTerms,monomialCoefficients} from "./model.mjs";
 const near=(a,b,t=1e-7)=>assert.ok(Math.abs(a-b)<t,`${a} vs ${b}`);
 test("differentiate and integrate exact polynomial fixtures",()=>{
  const c=PRESETS.cubic.terms;
@@ -24,12 +24,10 @@ test("all shapes and all three modes agree with their first two derivatives at 1
   if(m===2)near(val(set[1],0),-3);
  }
 });
-test("spline interpolates and has continuous first/second derivatives and natural endpoints",()=>{
+test("spline interpolates and has continuous first/second derivatives at knots",()=>{
  for(const y of [DEFAULT_GRID,GRID.map(x=>x),GRID.map(x=>2),[6,-6,6,-6,6,-6,6,-6,6]]){
   const c=spline(y);GRID.forEach((x,i)=>near(val(c,x),y[i]));
   for(const x of GRID.slice(1,-1))for(const terms of [c,diff(c),diff(diff(c))])near(val(terms,x-1e-9),val(terms,x+1e-9),5e-7);
-  near(val(diff(diff(c)),-4),0);
-  near(val(diff(diff(c)),4),0);
  }
 });
 test("changing two anchor values adds only an affine function",()=>{
@@ -132,4 +130,43 @@ test("hold point and hold clock are distinct, with curvature invariant at the sa
  near(a.k,b.k);near(a.T[1],b.T[1]);
  assert.notEqual(a.speed,b.speed);
  near(switchX(moved,M,I,"t"),0,1e-10);
+});
+test("analytic trig preset has nonlinear second derivative and correct anchored integrals",()=>{
+ const k=Math.PI/2;
+ for(const x of [-4,-2.3,-1,0,.5,1,2,3.1,4]){
+  const [f,d,dd]=reconstruct(0,PRESETS.wave.terms);
+  near(val(f,x),2*Math.cos(k*x));near(val(d,x),-2*k*Math.sin(k*x));near(val(dd,x),-2*k*k*Math.cos(k*x));
+  const [p,q]=reconstruct(2,PRESETS.wave.terms,3,4);
+  near(val(q,x),4+2*Math.sin(k*x)/k);
+  near(val(p,x),3+4*x+2*(1-Math.cos(k*x))/k**2);
+ }
+});
+test("quartic sketch reproduces its quadratic second derivative between handles",()=>{
+ const ys=GRID.map(x=>x**4/64),[f,d,dd]=reconstruct(0,spline(ys));
+ for(let i=0;i<=256;i++){
+  const x=-4+i/32;
+  near(val(f,x),x**4/64);near(val(d,x),x**3/16);near(val(dd,x),3*x*x/16);
+ }
+ assert.notEqual(val(dd,.5),(val(dd,0)+val(dd,1))/2);
+});
+test("two integrations of piecewise-quintic input are continuous and meet both anchors",()=>{
+ const [f,d]=reconstruct(2,spline(DEFAULT_GRID),2,-3);
+ near(val(f,0),2);near(val(d,0),-3);
+ for(const x of GRID.slice(1,-1)){
+  near(val(f,x-1e-9),val(f,x+1e-9),5e-7);
+  near(val(d,x-1e-9),val(d,x+1e-9),5e-7);
+ }
+});
+
+test("editable quintic differentiates to degree four then three, and integrates to seven",()=>{
+ const ts=polynomialTerms([0,0,0,0,0,1]);
+ const a=reconstruct(0,ts),b=reconstruct(1,ts,8),c=reconstruct(2,ts,-2,3);
+ for(const [set,degrees] of [[a,[5,4,3]],[b,[6,5,4]],[c,[7,6,5]]])
+  assert.deepEqual(set.map(z=>monomialCoefficients(z)[0][0]),degrees);
+ for(const x of GRID){
+  near(val(a[1],x),5*x**4);near(val(a[2],x),20*x**3);
+  near(val(b[0],x),8+x**6/6);
+  near(val(c[0],x),-2+3*x+x**7/42);
+ }
+ assert.deepEqual(monomialCoefficients(polynomialTerms([0,0,0,0,0,0])),[]);
 });

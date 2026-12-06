@@ -1,10 +1,12 @@
 import React,{useMemo,useState,useId,useEffect,useRef} from "react";
 import {createRoot} from "react-dom/client";
-import {GRID,DEFAULT_GRID,PRESETS,val,spline,reconstruct,geometric,length,xAt,graphBounds,areaPieces,parameter,customMinimum,switchX} from "./model.mjs";
+import {GRID,DEFAULT_GRID,PRESETS,val,spline,reconstruct,geometric,length,xAt,graphBounds,areaPieces,parameter,customMinimum,switchX,polynomialTerms,monomialCoefficients} from "./model.mjs";
 const names=["f","f′","f″"], hints=["Height","Slope of f","Slope of f′"], ink=["#185abb","#007c7c","#7345a6"];
 const num=v=>Math.abs(v)<0.0005?"0":Number(v.toFixed(3)).toString().replace("-","−");
 const fine=v=>v!==0&&Math.abs(v)<0.0005?v.toExponential(2).replaceAll("-","−"):num(v);
 const identity={kind:"identity"}, sine={kind:"sine"};
+const QUINTIC=[0,0.125,0,-0.15625,0,0.03125];
+const ZERO_POLY=[0,0,0,0,0,0];
 const probe=[-2,0,2];
 const emptyGuesses=()=>names.map(()=>[null,null,null]);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -65,6 +67,19 @@ function Plot({ts,i,x,pick,hidden=false,given=false,area=false,yStart,sketch,edi
  {!geometry&&<output className="fig-value">{hidden?"Reveal to compare":`${names[i]}(${num(x)}) = ${num(cx)}`}</output>}
  </div>;
 }
+function Formula({ts,i}) {
+ const c=monomialCoefficients(ts);
+ if(!c)return null;
+ const display=x=>Number(x.toPrecision(7));
+ const rounded=c.some(([,x])=>Math.abs(x-display(x))>Number.EPSILON*Math.abs(x)*4);
+ return <div className="formula-line"><math aria-label={`Polynomial formula for ${names[i]}`}>
+  <mi>{names[i]}</mi><mo>(</mo><mi>x</mi><mo>)</mo><mo>{rounded?"≈":"="}</mo>
+  {c.length===0?<mn>0</mn>:c.map(([n,v],j)=><mrow key={n}>
+   {(v<0||j>0)&&<mo>{v<0?"−":"+"}</mo>}
+   {(n===0||Math.abs(v)!==1)&&<mn>{display(Math.abs(v))}</mn>}
+   {n===1?<mi>x</mi>:n>1?<msup><mi>x</mi><mn>{n}</mn></msup>:null}
+  </mrow>)}</math><span>{c.length?`Degree ${c[0][0]}`:"Zero polynomial"}</span></div>;
+}
 function NumberField({label,value,set,min,max,blank=false}){
  const [draft,sd]=useState(value===null?"":String(value)), cancel=useRef(false);
  useEffect(()=>{sd(value===null?"":String(value));},[value]);
@@ -83,19 +98,20 @@ function Slider({name,value,set,min=-4,max=4,step=0.05}){
  return <label className="slider"><span>{name} <output>{num(value)}</output></span><input aria-label={name} type="range" min={min} max={max} step={step} value={value} onChange={e=>set(+e.target.value)}/></label>;
 }
 function App(){
- const [mode,sm]=useState(0),[preset,sp]=useState("cubic"),[ys,sy]=useState(DEFAULT_GRID),[x,sx]=useState(1),[f0,sf]=useState(0),[p0,ss]=useState(0),[hide,sh]=useState(false),[reveal,sr]=useState([]),[map,smMap]=useState(identity),[answer,sa]=useState(false);
+ const [mode,sm]=useState(0),[preset,sp]=useState("wave"),[ys,sy]=useState(DEFAULT_GRID),[x,sx]=useState(1),[f0,sf]=useState(0),[p0,ss]=useState(0),[hide,sh]=useState(false),[reveal,sr]=useState([]),[map,smMap]=useState(identity),[answer,sa]=useState(false);
+ const [poly,setPoly]=useState(QUINTIC);
  const [guesses,sg]=useState(emptyGuesses),[tangents,st]=useState(true),[scales,sl]=useState(null);
  const [hold,setHold]=useState("x"),[author,setAuthor]=useState(false),[a,setA]=useState(.3),[b,setB]=useState(0);
  const customValid=customMinimum(a,b)>1e-8;
  const changeMap=next=>{sx(switchX(x,map,next,hold));smMap(next);};
  const resetMap=()=>{smMap(identity);setHold("x");setAuthor(false);setA(.3);setB(0);};
  const restartPrediction=()=>{sr([]);sg(emptyGuesses());sl(null);};
- const set=useMemo(()=>reconstruct(mode,preset==="sketch"?spline(ys):PRESETS[preset].terms,f0,p0),[mode,preset,ys,f0,p0]);
+ const set=useMemo(()=>reconstruct(mode,preset==="sketch"?spline(ys):preset==="polynomial"?polynomialTerms(poly):PRESETS[preset].terms,f0,p0),[mode,preset,ys,poly,f0,p0]);
  const f=val(set[0],x),p=val(set[1],x),q=val(set[2],x);
  const hidden=i=>i!==mode&&hide&&!reveal.includes(i);
  const g=geometric(set[1],set[2],x,map), s=length(set[1],x);
  const edit=(j,y)=>sy(old=>old.map((z,k)=>j===k?y:z));
- function reset(){restartPrediction();st(true);sm(0);sp("cubic");sy(DEFAULT_GRID);sx(1);sf(0);ss(0);sh(false);sr([]);resetMap();sa(false);}
+ function reset(){setPoly(QUINTIC);restartPrediction();st(true);sm(0);sp("wave");sy(DEFAULT_GRID);sx(1);sf(0);ss(0);sh(false);sr([]);resetMap();sa(false);}
  return <>
  <header><img src="./banner.png" alt="Thought Museum"/><div className="title wrap"><div><p className="overline">DIFFERENTIAL GEOMETRY · LAB 01</p><h1>From slope to curvature</h1><p>Start with a graph of <i>f</i>, <i>f′</i>, or <i>f″</i>. Reconstruct the other two, then ask what the derivatives tell you about the shape of the curve.</p></div><nav aria-label="Lab sections"><a href="#reconstruct">Reconstruct the graphs</a><a href="#curve">Study the curve</a></nav></div></header>
  <main className="wrap">
@@ -111,13 +127,19 @@ function App(){
  </div>
  <div className="view-options"><label className="check"><input type="checkbox" checked={tangents} onChange={e=>st(e.target.checked)}/> Show tangent lines</label><label className="check"><input type="checkbox" disabled={hide||preset==="sketch"} checked={!!scales} onChange={e=>sl(e.target.checked?set.map(terms=>graphBounds(samples(-4,4,256).map(z=>val(terms,z)))):null)}/> Lock vertical scales</label></div>
  <p className="callout">{["A differentiable graph determines its slope. Differentiate again to get the rate of change of that slope.","A slope graph determines changes in height, not the starting height. Move f(0): the entire graph shifts without changing f′.","A second derivative determines changes in slope, not the initial slope or height. Change either starting value while keeping f″ fixed."][mode]}</p>
+ {preset==="polynomial"&&<div className="polynomial-editor"><strong>Coefficients of the given graph {names[mode]}</strong>
+ <p className="foot">Edit any coefficient and press Enter or Tab. Use zero for any missing power. The input can have degree at most 5; when a derivative is given, integrating it can raise the degree.</p>
+ <div className="knots">{[5,4,3,2,1,0].map(j=><label key={j}>{j===0?"Constant":<span><i>x</i>{j>1&&<sup>{j}</sup>}</span>}<NumberField label={j===0?"Constant coefficient":`Coefficient of x^${j}`} value={poly[j]} min={-100} max={100} set={v=>{setPoly(old=>old.map((z,k)=>k===j?v:z));restartPrediction();}}/></label>)}</div>
+ <div className="seg"><button className="quiet" onClick={()=>{setPoly(QUINTIC);restartPrediction();}}>Load sample quintic</button><button className="quiet" onClick={()=>{setPoly(ZERO_POLY);restartPrediction();}}>Clear coefficients</button></div>
+ </div>}
  </div>
  <div className="plots">{set.map((terms,i)=><div key={i}>
  <Plot ts={terms} i={i} x={x} pick={sx} given={i===mode} hidden={hidden(i)} area={i>0&&i<=mode} scale={scales?.[i]} guesses={hide&&i!==mode?guesses[i]:null} derivative={tangents&&i<2&&!hidden(i+1)?val(set[i+1],x):undefined} yStart={i===0&&mode>0?f0:i===1&&mode===2?p0:undefined} sketch={i===mode&&preset==="sketch"?ys:null} edit={edit}/>
+ {preset==="polynomial"&&!hidden(i)&&<Formula ts={terms} i={i}/>}
  {hide&&i!==mode&&<div className="prediction"><p>Estimate {names[i]} at three points.</p><div className="knots">{probe.map((z,j)=><label key={z}>x = {num(z)}<NumberField label={`Estimate ${names[i]} at x ${z}`} blank value={guesses[i][j]} min={-1000} max={1000} set={v=>sg(old=>old.map((row,k)=>k===i?row.map((oldV,h)=>h===j?v:oldV):row))}/></label>)}</div>{!hidden(i)&&<p className="foot">Model values: {probe.map(z=>num(val(terms,z))).join(", ")}.</p>}<button className="reveal" onClick={()=>sr(old=>old.includes(i)?old.filter(j=>j!==i):[...old,i])}>{hidden(i)?"Reveal":"Hide"} {names[i]}</button></div>}
  </div>)}</div>
  <p className="foot">The plots share the same horizontal scale. Vertical scales are independent. The slope of a dashed tangent equals the height on the next plot. Select a point on any visible plot or use <b>Inspect x</b>.</p>
- {preset==="sketch"&&<details open><summary>Draw your own given graph</summary><p>Drag a handle vertically, or edit its height below. The lab fits a natural cubic spline through the nine points, so the reconstructed derivatives are for that smooth fit.</p><div className="knots">{ys.map((y,j)=><label key={j}>x = {num(GRID[j])}<NumberField label={`Given height at x ${GRID[j]}`} value={y} min={-6} max={6} set={v=>edit(j,v)}/></label>)}</div></details>}
+ {preset==="sketch"&&<details open><summary>Draw your own given graph</summary><p>Drag a handle vertically, or edit its height below. The lab joins the nine points with quintic pieces that match in height, slope, and second derivative. You are differentiating that smooth fit, not the straight lines between the handles. Its second derivative can curve between knots.</p><button className="quiet" onClick={()=>{sy(GRID.map(z=>z**4/64));restartPrediction();}}>Use quartic sample heights</button><div className="knots">{ys.map((y,j)=><label key={j}>x = {num(GRID[j])}<NumberField label={`Given height at x ${GRID[j]}`} value={y} min={-6} max={6} set={v=>edit(j,v)}/></label>)}</div></details>}
  {mode>0&&<div className="note"><strong>From area to change.</strong> The shading runs from 0 to <i>x</i>. Solid shading adds; striped shading subtracts. For negative <i>x</i>, the integral runs to the left, so area below the axis adds and area above subtracts. {!hidden(0)&&<span>Change in height: <b>{num(f-val(set[0],0))}</b>. </span>}{mode===2&&!hidden(1)&&<span>Change in slope: <b>{num(p-val(set[1],0))}</b>.</span>}</div>}
  <details><summary>What can one graph determine?</summary><p><b>Given f:</b> At points where the derivatives exist, f′ and f″ are determined.</p><p><b>Given f′:</b> Two possible graphs of f can differ only by a constant on an interval.</p><p><b>Given f″:</b> Two possible graphs of f can differ by an affine function, a + bx. Choosing f(0) and f′(0) fixes it. A zero of f′ can be a flat inflection rather than a turn; a zero of f″ alone does not imply an inflection.</p></details>
  </section>
@@ -159,7 +181,7 @@ function App(){
  <p>For an orientation-preserving change of parameter, both dθ/dt and ds/dt acquire the same positive factor. Their ratio is unchanged. Changing f′(0) is not a change of parameter: it changes the graph itself and can change its curvature.</p></details>
  <div className="investigate"><h3>One experiment</h3><p>Give <i>f″</i> a positive constant shape. Set <i>f′(0)</i> to zero and inspect <i>x = 0</i>. Now change the starting slope without changing <i>f″</i>. What happens to curvature? Compare with changing only the travel speed.</p><button onClick={()=>{restartPrediction();sm(2);sp("constant");sf(0);ss(0);sx(0);sh(false);sr([]);resetMap();sa(false);document.getElementById("reconstruct").scrollIntoView()}}>Load the experiment</button> <button className="quiet" aria-expanded={answer} onClick={()=>sa(!answer)}>{answer?"Hide explanation":"Check the reasoning"}</button>{answer&&<p>With f″ = 1.5, the curvature at zero is 1.5 when f′(0) = 0. If f′(0) = 1 it is 1.5/(2√2), about 0.530. Changing only the travel speed leaves both results unchanged.</p>}</div>
  </section>
- <footer>Thought Museum · Version 1.2.0 · An original exploration in the spirit of Spivak’s <a href="https://mathpop.com/pages/spivak-differential-geometry-vol-2-table-of-contents">classical theory of curves</a>.</footer>
+ <footer>Thought Museum · Version 1.4.0 · An original exploration in the spirit of Spivak’s <a href="https://mathpop.com/pages/spivak-differential-geometry-vol-2-table-of-contents">classical theory of curves</a>.</footer>
  </main>
  </>;
 }

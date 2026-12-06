@@ -1,1 +1,1 @@
-{"name":"thought-museum-differential-geometry","version":"1.2.0","private":true,"scripts":{"build":"node build.mjs","test":"node --test model.test.mjs"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"esbuild":"0.25.12"}}
+{"name":"thought-museum-differential-geometry","version":"1.4.0","private":true,"scripts":{"build":"node build.mjs","test":"node --test model.test.mjs"},"dependencies":{"react":"19.2.0","react-dom":"19.2.0"},"devDependencies":{"esbuild":"0.25.12"}}
