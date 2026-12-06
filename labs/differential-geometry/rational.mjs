@@ -12,6 +12,26 @@ export const RATIONAL_EXAMPLES={
 };
 const degree=c=>{for(let i=c.length-1;i>=0;i--)if(c[i]!==0)return i;return -1;};
 const nearZero=(x,s)=>Math.abs(x)<=8*Number.EPSILON*Math.abs(s);
+// Treat the canonical decimal representation of each editor coefficient
+// as exact when deciding the sign of the discriminant. A tolerance on
+// floating-point subtraction would also collapse genuinely distinct roots.
+function decimal(v){
+ const [m,e="0"]=String(v).split("e"), [whole,frac=""]=m.split(".");
+ return {n:BigInt(whole+frac),e:Number(e)-frac.length};
+}
+function quadraticDiscriminant([c,b,a]){
+ const C=decimal(c),B=decimal(b),A=decimal(a);
+ const e=Math.min(2*B.e,A.e+C.e);
+ const n=B.n*B.n*10n**BigInt(2*B.e-e)-4n*A.n*C.n*10n**BigInt(A.e+C.e-e);
+ return {n,e};
+}
+function rootMagnitude(d){
+ if(d.n===0n)return 0;
+ const digits=String(d.n<0n?-d.n:d.n);
+ const exponent=digits.length-1+d.e, half=Math.floor(exponent/2);
+ const mantissa=Number(digits[0]+"."+digits.slice(1,18));
+ return Math.sqrt(mantissa*(exponent-2*half===1?10:1))*10**half;
+}
 export function rational(p,q){
  const n=degree(p),m=degree(q);
  if(n<1||n>3||m<1||m>2||![...p,...q].every(Number.isFinite))return null;
@@ -24,19 +44,20 @@ export function rational(p,q){
  if(m===1){
   const r=noNegZero(-Q[0]); roots=[{x:r,order:rem0===0?0:1}];terms=[[r,rem0,0]];
  }else{
-  const h=-Q[1]/2,delta=h*h-Q[0];
-  if(!Number.isFinite(delta))return null;
-  if(delta>0){
-   const d=Math.sqrt(delta), large=h>=0?h+d:h-d, other=Q[0]/large;
+  const h=-Q[1]/2, discr=quadraticDiscriminant(q);
+  const d=(rootMagnitude(discr)/Math.abs(M))/2;
+  if(!Number.isFinite(d)||(discr.n!==0n&&d===0))return null;
+  if(discr.n>0n){
+   const large=h>=0?h+d:h-d, other=Q[0]/large;
    const lo=noNegZero(Math.min(large,other)),hi=noNegZero(Math.max(large,other));
    for(const [r,s] of [[lo,hi],[hi,lo]]){
     const a=rem0+rem1*r, residue=nearZero(a,Math.abs(rem0)+Math.abs(rem1*r))?0:a/(r-s);
     roots.push({x:r,order:residue===0?0:1});terms.push([r,residue,0]);
    }
-  }else if(delta===0){
+  }else if(discr.n===0n){
    const r=noNegZero(h), a=rem0+rem1*r, B=nearZero(a,Math.abs(rem0)+Math.abs(rem1*r))?0:a;
    roots=[{x:r,order:B!==0?2:rem1!==0?1:0}];terms=[[r,rem1,B]];
-  }else quad=[h,Math.sqrt(-delta),rem1,rem0+rem1*h];
+  }else quad=[h,d,rem1,rem0+rem1*h];
  }
  const polys=[derivative(derivative(quo)),derivative(quo),quo,primitive(quo),primitive(primitive(quo))];
  function raw(order,x){

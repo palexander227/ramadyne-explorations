@@ -51,3 +51,22 @@ test("known log and arctangent primitives",()=>{
  near(d(2),Math.log(5)/2);
  near(g(2),Math.log(5)-2+Math.atan(2));
 });
+test("decimal double poles are exact exclusions, without merging two close simple poles",()=>{
+ for(const [q,r] of [[[.49,-1.4,1],.7],[[.01,-.2,1],.1],[[.25,-1,1],.5],[[.049,-.14,.1],.7],[[4.9e-101,-1.4e-100,1e-100],.7]]){
+  const model=rational([0,1],q);
+  assert.equal(model.roots.length,1);
+  near(model.roots[0].x,r);
+  assert.equal(model.roots[0].order,2);
+  assert.equal(model.intervals.length,2);
+  assert.equal(model.locate(r),-1);
+  for(const mode of [0,1,2])for(const f of model.reconstruct(mode))assert.ok(Number.isNaN(f(r)));
+ }
+ assert.equal(rational([0,1],[.4900000000000001,-1.4,1]).roots.length,0);
+ const r=rational([0,1],[.4899999999999999,-1.4,1]);
+ assert.equal(r.roots.length,2);
+ assert.ok(r.roots.every(z=>z.order===1));
+ assert.ok(r.roots[0].x<.7&&r.roots[1].x>.7);
+ assert.equal(r.locate(.7),1);
+ assert.equal(rational([-.7,1],[.49,-1.4,1]).roots[0].order,1);
+ assert.equal(rational([.49,-1.4,1],[.49,-1.4,1]).roots[0].order,0);
+});

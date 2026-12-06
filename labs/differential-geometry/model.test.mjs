@@ -170,3 +170,12 @@ test("editable quintic differentiates to degree four then three, and integrates 
  }
  assert.deepEqual(monomialCoefficients(polynomialTerms([0,0,0,0,0,0])),[]);
 });
+test("degree-six input differentiates to degrees five and four and reconstructs through degree eight",()=>{
+ const t=polynomialTerms([0,0,0,0,0,0,1]);
+ for(const [mode,degs] of [[0,[6,5,4]],[1,[7,6,5]],[2,[8,7,6]]]){
+  const set=reconstruct(mode,t,2,-3);
+  assert.deepEqual(set.map(g=>monomialCoefficients(g)[0][0]),degs);
+  if(mode===0){near(val(set[1],1),6);near(val(set[2],1),30);}
+  if(mode===2){near(val(set[0],1),2-3+1/56);near(val(set[1],1),-3+1/7);}
+ }
+});

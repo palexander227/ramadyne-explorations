@@ -1,13 +1,14 @@
 import React,{useMemo,useState,useId,useEffect,useRef} from "react";
 import {createRoot} from "react-dom/client";
-import {GRID,DEFAULT_GRID,PRESETS,val,spline,reconstruct,geometric,length,xAt,graphBounds,areaPieces,parameter,customMinimum,switchX,polynomialTerms,monomialCoefficients} from "./model.mjs";
+import {GRID,DEFAULT_GRID,PRESETS,val,spline,reconstruct,geometric,length,xAt,graphBounds,areaPieces,parameter,customMinimum,switchX,polynomialTerms,monomialCoefficients,MAX_POLYNOMIAL_DEGREE} from "./model.mjs";
 import {rational,visibleRuns,RATIONAL_EXAMPLES} from "./rational.mjs";
 const names=["f","f′","f″"], hints=["Height","Slope of f","Slope of f′"], ink=["#185abb","#007c7c","#7345a6"];
 const num=v=>!Number.isFinite(v)?"undefined":Math.abs(v)<0.0005?"0":Number(v.toFixed(3)).toString().replace("-","−");
 const fine=v=>!Number.isFinite(v)?"undefined":v!==0&&Math.abs(v)<0.0005?v.toExponential(2).replaceAll("-","−"):num(v);
 const identity={kind:"identity"}, sine={kind:"sine"};
-const QUINTIC=[0,0.125,0,-0.15625,0,0.03125];
-const ZERO_POLY=[0,0,0,0,0,0];
+const SEXTIC=[-36/128,0,49/128,0,-14/128,0,1/128];
+const POWERS=Array.from({length:MAX_POLYNOMIAL_DEGREE+1},(_,i)=>MAX_POLYNOMIAL_DEGREE-i);
+const ZERO_POLY=POWERS.map(()=>0);
 const probe=[-2,0,2];
 const emptyGuesses=()=>names.map(()=>[null,null,null]);
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -106,7 +107,7 @@ function Slider({name,value,set,min=-4,max=4,step=0.05}){
 function App(){
  const [mode,sm]=useState(0),[preset,sp]=useState("wave"),[ys,sy]=useState(DEFAULT_GRID),[x,sx]=useState(1),[f0,sf]=useState(0),[p0,ss]=useState(0),[hide,sh]=useState(false),[reveal,sr]=useState([]),[map,smMap]=useState(identity),[answer,sa]=useState(false);
  const [rat,setRat]=useState(RATIONAL_EXAMPLES["Two poles"]),[initial,setInitial]=useState({});
- const [poly,setPoly]=useState(QUINTIC);
+ const [poly,setPoly]=useState(SEXTIC);
  const [guesses,sg]=useState(emptyGuesses),[tangents,st]=useState(true),[scales,sl]=useState(null);
  const [hold,setHold]=useState("x"),[author,setAuthor]=useState(false),[a,setA]=useState(.3),[b,setB]=useState(0);
  const customValid=customMinimum(a,b)>1e-8;
@@ -127,7 +128,7 @@ function App(){
  const stepPoint=d=>xAt(clamp(g.t+d,-4,4),map);
  const crosses=d=>!!ratModel&&ratModel.locate(stepPoint(d))!==component;
  const edit=(j,y)=>sy(old=>old.map((z,k)=>j===k?y:z));
- function reset(){setRat(RATIONAL_EXAMPLES["Two poles"]);setInitial({});setPoly(QUINTIC);restartPrediction();st(true);sm(0);sp("wave");sy(DEFAULT_GRID);sx(1);sf(0);ss(0);sh(false);sr([]);resetMap();sa(false);}
+ function reset(){setRat(RATIONAL_EXAMPLES["Two poles"]);setInitial({});setPoly(SEXTIC);restartPrediction();st(true);sm(0);sp("wave");sy(DEFAULT_GRID);sx(1);sf(0);ss(0);sh(false);sr([]);resetMap();sa(false);}
  return <>
  <header><img src="./banner.png" alt="Thought Museum"/><div className="title wrap"><div><p className="overline">DIFFERENTIAL GEOMETRY · LAB 01</p><h1>From slope to curvature</h1><p>Start with a graph of <i>f</i>, <i>f′</i>, or <i>f″</i>. Reconstruct the other two, then ask what the derivatives tell you about the shape of the curve.</p></div><nav aria-label="Lab sections"><a href="#reconstruct">Reconstruct the graphs</a><a href="#curve">Study the curve</a></nav></div></header>
  <main className="wrap">
@@ -153,9 +154,9 @@ function App(){
  {mode>0&&!outOfDomain&&<p className="foot">Starting values are for this interval only, at x = {fine(from)}. Other intervals have independent starting values.</p>}</>}
  </div>}
  {preset==="polynomial"&&<div className="polynomial-editor"><strong>Coefficients of the given graph {names[mode]}</strong>
- <p className="foot">Edit any coefficient and press Enter or Tab. Use zero for any missing power. The input can have degree at most 5; when a derivative is given, integrating it can raise the degree.</p>
- <div className="knots">{[5,4,3,2,1,0].map(j=><label key={j}>{j===0?"Constant":<span><i>x</i>{j>1&&<sup>{j}</sup>}</span>}<NumberField label={j===0?"Constant coefficient":`Coefficient of x^${j}`} value={poly[j]} min={-100} max={100} set={v=>{setPoly(old=>old.map((z,k)=>k===j?v:z));restartPrediction();}}/></label>)}</div>
- <div className="seg"><button className="quiet" onClick={()=>{setPoly(QUINTIC);restartPrediction();}}>Load sample quintic</button><button className="quiet" onClick={()=>{setPoly(ZERO_POLY);restartPrediction();}}>Clear coefficients</button></div>
+ <p className="foot">Edit any coefficient and press Enter or Tab. Use zero for any missing power. The input can have degree at most {MAX_POLYNOMIAL_DEGREE}; when a derivative is given, integrating it can raise the degree.</p>
+ <div className="knots">{POWERS.map(j=><label key={j}>{j===0?"Constant":<span><i>x</i>{j>1&&<sup>{j}</sup>}</span>}<NumberField label={j===0?"Constant coefficient":`Coefficient of x^${j}`} value={poly[j]} min={-100} max={100} set={v=>{setPoly(old=>old.map((z,k)=>k===j?v:z));restartPrediction();}}/></label>)}</div>
+ <div className="seg"><button className="quiet" onClick={()=>{setPoly(SEXTIC);restartPrediction();}}>Load sample sextic</button><button className="quiet" onClick={()=>{setPoly(ZERO_POLY);restartPrediction();}}>Clear coefficients</button></div>
  </div>}
  </div>
  {!invalidRational&&<div className="plots">{set.map((terms,i)=><div key={i}>
@@ -206,7 +207,7 @@ function App(){
  <p>For an orientation-preserving change of parameter, both dθ/dt and ds/dt acquire the same positive factor. Their ratio is unchanged. Changing f′(0) is not a change of parameter: it changes the graph itself and can change its curvature.</p></details>
  <div className="investigate"><h3>One experiment</h3><p>Give <i>f″</i> a positive constant shape. Set <i>f′(0)</i> to zero and inspect <i>x = 0</i>. Now change the starting slope without changing <i>f″</i>. What happens to curvature? Compare with changing only the travel speed.</p><button onClick={()=>{restartPrediction();sm(2);sp("constant");sf(0);ss(0);sx(0);sh(false);sr([]);resetMap();sa(false);document.getElementById("reconstruct").scrollIntoView()}}>Load the experiment</button> <button className="quiet" aria-expanded={answer} onClick={()=>sa(!answer)}>{answer?"Hide explanation":"Check the reasoning"}</button>{answer&&<p>With f″ = 1.5, the curvature at zero is 1.5 when f′(0) = 0. If f′(0) = 1 it is 1.5/(2√2), about 0.530. Changing only the travel speed leaves both results unchanged.</p>}</div>
  </section>
- <footer>Thought Museum · Version 1.5.0 · An original exploration in the spirit of Spivak’s <a href="https://mathpop.com/pages/spivak-differential-geometry-vol-2-table-of-contents">classical theory of curves</a>.</footer>
+ <footer>Thought Museum · Version 1.6.0 · An original exploration in the spirit of Spivak’s <a href="https://mathpop.com/pages/spivak-differential-geometry-vol-2-table-of-contents">classical theory of curves</a>.</footer>
  </main>
  </>;
 }

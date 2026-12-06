@@ -1,6 +1,7 @@
 // Smooth benchmark functions and C² local quintic interpolants.
 export const GRID=[-4,-3,-2,-1,0,1,2,3,4];
 export const DEFAULT_GRID=[1,0,-1,0,2,1,-1,-2,0];
+export const MAX_POLYNOMIAL_DEGREE=6;
 export const PRESETS={
  wave:{name:"Cosine wave",terms:[[Math.PI/2,0,2,"cos"]]},
  cubic:{name:"Cubic with two turns",terms:[[0,3,0.25],[0,1,-2]]},
@@ -10,7 +11,7 @@ export const PRESETS={
  constant:{name:"Positive constant",terms:[[0,0,1.5]]},
  quartic:{name:"Quartic with a flat minimum",terms:[[0,4,0.0625]]},
  rational:{name:"Build a rational function",terms:[]},
- polynomial:{name:"Build a polynomial (degree ≤ 5)",terms:[]},
+ polynomial:{name:`Build a polynomial (degree ≤ ${MAX_POLYNOMIAL_DEGREE})`,terms:[]},
  sketch:{name:"Draw a smooth graph",terms:[]}
 };
 // [origin/frequency, power, coefficient, kind?, right endpoint?]

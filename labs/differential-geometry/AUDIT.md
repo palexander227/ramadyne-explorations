@@ -6,3 +6,6 @@
 - The slope and curvature sections now have explicit visual links: optional synchronized tangents, vertical scale lock for preset comparisons, and independently usable x and t controls. Equal-t stepping exhibits actual differences in travel while the matching-point comparison preserves x. The curvature formula is unchanged.
 - Arc length now uses adaptive Simpson quadrature split at spline knots. Tangent, normal, signed curvature, differentiation, antiderivative, spline, negative-area, parameter-inversion, and numerical arc-length cases are covered by executable tests.
 - Scope: an input sketch is a smooth nine-knot model on one interval, not freehand tracing or a parser for arbitrary functions. The geometric view is for graphs, not yet arbitrary plane curves. A sampled plot and rounded readout are not exact symbolic displays; a deliberately locked vertical scale can crop the part of a curve outside the viewport.
+
+## Version 1.5.1
+The floating-point discriminant could turn decimal perfect squares into two simple poles or no exclusions. The editor's canonical decimal coefficients now determine the sign and exact zero via scaled integer arithmetic. Root coordinates and graph evaluations remain numerical. Regression tests cover decimal double roots, nearby positive and negative discriminants, and partial and complete cancellation.
