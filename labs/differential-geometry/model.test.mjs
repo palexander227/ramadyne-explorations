@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {GRID,DEFAULT_GRID,PRESETS,val,diff,accum,spline,reconstruct,geometric,parameter,length} from "./model.mjs";
+import {GRID,DEFAULT_GRID,PRESETS,val,diff,accum,spline,reconstruct,geometric,parameter,length,xAt,graphBounds,areaPieces} from "./model.mjs";
 const near=(a,b,t=1e-7)=>assert.ok(Math.abs(a-b)<t,`${a} vs ${b}`);
 test("differentiate and integrate exact polynomial fixtures",()=>{
  const c=PRESETS.cubic.terms;
@@ -49,4 +49,63 @@ test("signed curvature, tangent, and arc length are consistent with reparametriz
  const line=reconstruct(0,PRESETS.line.terms);
  near(length(line[1],-3),-3*Math.hypot(1,.8));
  assert.ok(geometric(set[1],set[2],0,true).speed>geometric(set[1],set[2],0,false).speed);
+});
+
+test("independent graph oracle: positive constant curvature input and both anchors",()=>{
+ const c=reconstruct(2,PRESETS.constant.terms,2,-1);
+ for(const x of GRID){
+  near(val(c[0],x),.75*x*x-x+2);
+  near(val(c[1],x),1.5*x-1);
+  near(val(c[2],x),1.5);
+ }
+});
+test("spline derivatives agree with independent finite differences on oscillatory inputs",()=>{
+ const h=1e-5;
+ for(const ys of [[6,-6,6,-6,6,-6,6,-6,6],[0,-6,0,6,6,6,0,-6,0]]){
+  const c=reconstruct(0,spline(ys));
+  for(let j=1;j<80;j++){const x=-4+j/10;
+   for(let i=0;i<2;i++){
+    const t=c[i];
+    // At a knot the third derivative can jump, so take a second-order one-sided quotient.
+    const estimate=Math.abs(x-Math.round(x))<1e-9
+     ?(-3*val(t,x)+4*val(t,x+h)-val(t,x+2*h))/(2*h)
+     :(val(t,x+h)-val(t,x-h))/(2*h);
+    near(estimate,val(c[i+1],x),3e-6);
+   }
+  }
+ }
+});
+test("shading separates a zero crossing and reverses sign for a leftward integral",()=>{
+ const f=areaPieces(0,1,-1,1,1);
+ near(f[0].to,.5);assert.deepEqual(f.map(p=>p.sign),[-1,1]);
+ const b=areaPieces(0,-1,-1,1,-1);
+ near(b[0].to,-.5);assert.deepEqual(b.map(p=>p.sign),[1,-1]);
+ const c=areaPieces(0,-1,2,2,-1);
+ assert.equal(c[0].sign,-1);
+});
+test("axis range includes spline overshoot and prediction inputs",()=>{
+ const c=spline([-6,-6,-6,6,6,-6,-6,6,-6]);
+ const yy=Array.from({length:257},(_,i)=>val(c,-4+i/32));
+ assert.ok(Math.max(...yy)>6.5);
+ const [low,high]=graphBounds(yy,{sketch:true});
+ assert.ok(Math.min(...yy)>low&&Math.max(...yy)<high);
+ assert.ok(graphBounds([42])[1]>42);
+});
+test("arc length of parabola checked against its closed form",()=>{
+ const c=diff(PRESETS.parabola.terms);
+ for(const x of [-4,-3.11,-.002,0,.01,1.17,4]){
+   const exact=(x*Math.hypot(1,x)+Math.asinh(x))/2;
+   near(length(c,x),exact,2e-8);
+ }
+});
+test("equal steps in different parameters and sharp signed-curvature checks",()=>{
+ for(let i=0;i<=160;i++){
+  const t=-4+i/20;
+  near(parameter(xAt(t,true),true).t,t,1e-10);
+ }
+ near(xAt(.25,false),.25);assert.ok(xAt(.25,true)>.44);
+ const cubic=reconstruct(0,PRESETS.inflection.terms);
+ assert.ok(geometric(cubic[1],cubic[2],-1,true).k<0);
+ near(geometric(cubic[1],cubic[2],0,true).k,0);
+ assert.ok(geometric(cubic[1],cubic[2],1,true).k>0);
 });

@@ -37,10 +37,14 @@ export function reconstruct(given,ts,y0=0,slope0=0) {
  for(let i=given-1;i>=0;i--) set[i]=accum(set[i+1],i===0?y0:slope0);
  return set;
 }
+export function xAt(t,varied){
+ const w=Math.PI/4;
+ return varied?t+0.8/w*Math.sin(w*t):t;
+}
 export function parameter(x,varied){
  if(!varied)return {t:x,dx:1,ddx:0};
  const w=Math.PI/4;
- const f=t=>t+0.8/w*Math.sin(w*t);
+ const f=t=>xAt(t,true);
  let lo=-4,hi=4;
  for(let i=0;i<45;i++){const mid=(lo+hi)/2; if(f(mid)<x)lo=mid;else hi=mid;}
  const t=(lo+hi)/2;
@@ -51,9 +55,36 @@ export function geometric(f1,f2,x,varied){
  return {...par,T:[1/norm,p/norm],N:[-p/norm,1/norm],k:q/norm**3,
   speed:norm*par.dx,v:[par.dx,p*par.dx],a:[par.ddx,q*par.dx**2+p*par.ddx]};
 }
+// Integrate across spline knots separately, including for negative x.
 export function length(f1,x) {
- const n=128,dx=x/n;
+ if(x===0)return 0;
+ const speed=z=>Math.hypot(1,val(f1,z));
+ const l=Math.min(0,x), r=Math.max(0,x);
+ const nodes=[l,...GRID.filter(k=>k>l&&k<r),r];
+ const est=(a,b,f0,fm,f1)=>(b-a)*(f0+4*fm+f1)/6;
+ function adaptive(a,b,f0,fm,f1,initial,tol,depth){
+  const m=(a+b)/2, q=speed((a+m)/2), s=speed((m+b)/2);
+  const left=est(a,m,f0,q,fm),right=est(m,b,fm,s,f1),delta=left+right-initial;
+  if(depth===0||Math.abs(delta)<=15*tol)return left+right+delta/15;
+  return adaptive(a,m,f0,q,fm,left,tol/2,depth-1)+adaptive(m,b,fm,s,f1,right,tol/2,depth-1);
+ }
  let sum=0;
- for(let i=0;i<=n;i++)sum+=(i===0||i===n?1:i%2===0?2:4)*Math.hypot(1,val(f1,i*dx));
- return dx*sum/3;
+ for(let j=1;j<nodes.length;j++){
+  const a=nodes[j-1],b=nodes[j],f0=speed(a),fm=speed((a+b)/2),f1=speed(b);
+  sum+=adaptive(a,b,f0,fm,f1,est(a,b,f0,fm,f1),1e-8,16);
+ }
+ return x<0?-sum:sum;
+}
+export function graphBounds(ys,{sketch=false,margin=0.11}={}){
+ const low=Math.min(sketch?-7:-1,...ys),high=Math.max(sketch?7:1,...ys);
+ const pad=(high-low)*margin;
+ return [low-pad,high+pad];
+}
+// The fill encodes contribution to the oriented integral, including x < 0.
+export function areaPieces(a,b,ya,yb,direction){
+ const same=ya*yb>=0;
+ const piece=(from,to,y0,y1)=>({from,to,y0,y1,sign:Math.sign((y0+y1)*direction)});
+ if(same)return [piece(a,b,ya,yb)];
+ const root=a+(b-a)*ya/(ya-yb);
+ return [piece(a,root,ya,0),piece(root,b,0,yb)];
 }
