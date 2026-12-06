@@ -9,11 +9,12 @@ export const PRESETS={
  line:{name:"Line through the origin",terms:[[0,1,0.8]]},
  constant:{name:"Positive constant",terms:[[0,0,1.5]]},
  quartic:{name:"Quartic with a flat minimum",terms:[[0,4,0.0625]]},
+ rational:{name:"Build a rational function",terms:[]},
  polynomial:{name:"Build a polynomial (degree ≤ 5)",terms:[]},
  sketch:{name:"Draw a smooth graph",terms:[]}
 };
 // [origin/frequency, power, coefficient, kind?, right endpoint?]
-export const val=(ts,x)=>ts.reduce((sum,[k,n,c,h,end])=>{
+export const val=(ts,x)=>typeof ts==="function"?ts(x):ts.reduce((sum,[k,n,c,h,end])=>{
  if(h==="sin"||h==="cos")return sum+c*Math[h](k*x);
  return sum+(h==="span"&&(x<k||x>=end)?0:c*(x-k)**n);
 },0);
@@ -117,10 +118,10 @@ export function geometric(f1,f2,x,varied){
   speed:norm*par.dx,v:[par.dx,p*par.dx],a:[par.ddx,q*par.dx**2+p*par.ddx]};
 }
 // Integrate across spline knots separately, including for negative x.
-export function length(f1,x) {
- if(x===0)return 0;
+export function length(f1,x,from=0) {
+ if(x===from)return 0;
  const speed=z=>Math.hypot(1,val(f1,z));
- const l=Math.min(0,x), r=Math.max(0,x);
+ const l=Math.min(from,x), r=Math.max(from,x);
  const nodes=[l,...GRID.filter(k=>k>l&&k<r),r];
  const est=(a,b,f0,fm,f1)=>(b-a)*(f0+4*fm+f1)/6;
  function adaptive(a,b,f0,fm,f1,initial,tol,depth){
@@ -134,7 +135,7 @@ export function length(f1,x) {
   const a=nodes[j-1],b=nodes[j],f0=speed(a),fm=speed((a+b)/2),f1=speed(b);
   sum+=adaptive(a,b,f0,fm,f1,est(a,b,f0,fm,f1),1e-8,16);
  }
- return x<0?-sum:sum;
+ return x<from?-sum:sum;
 }
 export function graphBounds(ys,{sketch=false,margin=0.11}={}){
  const low=Math.min(sketch?-7:-1,...ys),high=Math.max(sketch?7:1,...ys);
